@@ -28,25 +28,38 @@ interface ChatMessage {
 
 function ToolCallBubble({ event }: { event: WsEvent & { type: "tool_call" } }) {
   const [expanded, setExpanded] = useState(false);
+  const isMemoryTool = event.tool === "save_memory" || event.tool === "recall_memory";
+  const displayArg = event.args?.code ?? event.args?.text ?? event.args?.query;
+
   return (
     <div
       className="cursor-pointer group"
       onClick={() => setExpanded(!expanded)}
     >
       <div className="flex items-center gap-1.5 py-0.5">
-        <svg className="w-3 h-3 text-amber-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12h15m0 0l-6.75-6.75M19.5 12l-6.75 6.75" />
-        </svg>
-        <Badge variant="outline" className="text-[10px] border-amber-500/30 text-amber-600 dark:text-amber-400 px-1.5 font-mono">
-          {event.tool}
+        {isMemoryTool ? (
+          <svg className="w-3 h-3 text-purple-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 18v-5.25m0 0a6.01 6.01 0 001.5-.189m-1.5.189a6.01 6.01 0 01-1.5-.189m3.75 7.478a12.06 12.06 0 01-4.5 0m3.75 2.383a14.406 14.406 0 01-3 0M14.25 18v-.192c0-.983.658-1.823 1.508-2.316a7.5 7.5 0 10-7.517 0c.85.493 1.509 1.333 1.509 2.316V18" />
+          </svg>
+        ) : (
+          <svg className="w-3 h-3 text-amber-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12h15m0 0l-6.75-6.75M19.5 12l-6.75 6.75" />
+          </svg>
+        )}
+        <Badge variant="outline" className={`text-[10px] px-1.5 font-mono ${isMemoryTool
+            ? "border-purple-500/30 text-purple-600 dark:text-purple-400"
+            : "border-amber-500/30 text-amber-600 dark:text-amber-400"
+          }`}>
+          {event.tool === "save_memory" ? "💾 save_memory" : event.tool === "recall_memory" ? "🔍 recall_memory" : event.tool}
         </Badge>
         <svg className={`w-3 h-3 text-muted-foreground transition-transform ${expanded ? "rotate-180" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
         </svg>
       </div>
-      {expanded && event.args?.code != null && (
-        <pre className="mt-1 text-[11px] text-muted-foreground bg-black/5 dark:bg-white/5 rounded-md px-2.5 py-1.5 overflow-x-auto font-mono leading-relaxed animate-in fade-in slide-in-from-top-1 duration-200">
-          {String(event.args.code as string)}
+      {expanded && displayArg != null && (
+        <pre className={`mt-1 text-[11px] text-muted-foreground rounded-md px-2.5 py-1.5 overflow-x-auto font-mono leading-relaxed animate-in fade-in slide-in-from-top-1 duration-200 ${isMemoryTool ? "bg-purple-500/5 dark:bg-purple-500/10" : "bg-black/5 dark:bg-white/5"
+          }`}>
+          {String(displayArg as string)}
         </pre>
       )}
     </div>
@@ -56,6 +69,26 @@ function ToolCallBubble({ event }: { event: WsEvent & { type: "tool_call" } }) {
 function ToolResultBubble({ event }: { event: WsEvent & { type: "tool_result" } }) {
   const [expanded, setExpanded] = useState(false);
   const hasError = "error" in event.result;
+  const isMemoryTool = event.tool === "save_memory" || event.tool === "recall_memory";
+
+  const renderResult = () => {
+    if (hasError) return JSON.stringify(event.result.error, null, 2);
+
+    // Memory save result
+    if (event.tool === "save_memory" && event.result?.status === "saved") {
+      return "✅ Memory saved successfully";
+    }
+
+    // Memory recall result
+    if (event.tool === "recall_memory" && Array.isArray(event.result?.result)) {
+      return (event.result.result as Array<{ text: string; relevance: number }>)
+        .map((m, i) => `[${m.relevance}] ${m.text}`)
+        .join("\n\n");
+    }
+
+    const raw = JSON.stringify(event.result?.result ?? event.result, null, 2);
+    return raw?.slice(0, 800) || "";
+  };
 
   return (
     <div
@@ -67,21 +100,31 @@ function ToolResultBubble({ event }: { event: WsEvent & { type: "tool_result" } 
           <svg className="w-3 h-3 text-destructive shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
           </svg>
+        ) : isMemoryTool ? (
+          <svg className="w-3 h-3 text-purple-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+          </svg>
         ) : (
           <svg className="w-3 h-3 text-emerald-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
           </svg>
         )}
-        <Badge variant="outline" className={`text-[10px] px-1.5 font-mono ${hasError ? "border-destructive/30 text-destructive" : "border-emerald-500/30 text-emerald-600 dark:text-emerald-400"}`}>
-          {event.tool} → {hasError ? "error" : "done"}
+        <Badge variant="outline" className={`text-[10px] px-1.5 font-mono ${hasError
+            ? "border-destructive/30 text-destructive"
+            : isMemoryTool
+              ? "border-purple-500/30 text-purple-600 dark:text-purple-400"
+              : "border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
+          }`}>
+          {event.tool === "save_memory" ? "💾 saved" : event.tool === "recall_memory" ? "🔍 recalled" : `${event.tool} →`} {hasError ? "error" : isMemoryTool ? "" : "done"}
         </Badge>
         <svg className={`w-3 h-3 text-muted-foreground transition-transform ${expanded ? "rotate-180" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
         </svg>
       </div>
       {expanded && (
-        <pre className="mt-1 text-[11px] text-muted-foreground bg-black/5 dark:bg-white/5 rounded-md px-2.5 py-1.5 overflow-x-auto font-mono leading-relaxed max-h-48 animate-in fade-in slide-in-from-top-1 duration-200">
-          {JSON.stringify(hasError ? event.result.error : event.result.result, null, 2)?.slice(0, 800)}
+        <pre className={`mt-1 text-[11px] text-muted-foreground rounded-md px-2.5 py-1.5 overflow-x-auto font-mono leading-relaxed max-h-48 animate-in fade-in slide-in-from-top-1 duration-200 ${isMemoryTool ? "bg-purple-500/5 dark:bg-purple-500/10" : "bg-black/5 dark:bg-white/5"
+          }`}>
+          {renderResult()}
         </pre>
       )}
     </div>
@@ -132,7 +175,11 @@ function MessageBubble({ message, pendingEvents, isLast }: { message: ChatMessag
             {/* Tool events */}
             {toolEvents.length > 0 && (
               <Card className="border-muted bg-card/50 backdrop-blur-sm p-3 space-y-1 shadow-sm">
-                <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium mb-1">Tool Activity</p>
+                <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium mb-1">
+                  {toolEvents.every((e) => ["save_memory", "recall_memory"].includes(e.tool || ""))
+                    ? "🧠 Memory Activity"
+                    : "Tool Activity"}
+                </p>
                 {toolEvents.map((event, i) =>
                   event.type === "tool_call" ? (
                     <ToolCallBubble key={i} event={event as WsEvent & { type: "tool_call" }} />
@@ -180,54 +227,44 @@ export default function Home() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const lastEventCount = useRef(0);
+  const pendingRef = useRef<WsEvent[]>([]);
 
   // Process incoming WebSocket events into messages
   useEffect(() => {
-    if (ws.events.length <= lastEventCount.current) return;
+    const newCount = ws.events.length;
+    if (newCount <= lastEventCount.current) return;
 
     const newEvents = ws.events.slice(lastEventCount.current);
-    lastEventCount.current = ws.events.length;
+    lastEventCount.current = newCount;
+
+    let currentPending = [...pendingRef.current];
+    const newMessages: ChatMessage[] = [];
 
     for (const event of newEvents) {
       if (event.type === "connected") continue;
 
       if (event.type === "status" && event.content === "Thinking...") {
-        // Start of a new agent response cycle
-        setPendingEvents([event]);
-      } else if (event.type === "response") {
-        // Finalize agent message
-        setPendingEvents((prev) => {
-          const allEvents = [...prev, event];
-          setMessages((msgs) => [
-            ...msgs,
-            {
-              id: uid(),
-              role: "agent",
-              content: event.content,
-              events: allEvents,
-              timestamp: new Date(),
-            },
-          ]);
-          return [];
+        currentPending = [event];
+      } else if (event.type === "response" || event.type === "error") {
+        const allEvents = [...currentPending, event];
+        newMessages.push({
+          id: uid(),
+          role: "agent",
+          content: event.content,
+          events: allEvents,
+          timestamp: new Date(),
         });
-      } else if (event.type === "error") {
-        setPendingEvents((prev) => {
-          const allEvents = [...prev, event];
-          setMessages((msgs) => [
-            ...msgs,
-            {
-              id: uid(),
-              role: "agent",
-              content: event.content,
-              events: allEvents,
-              timestamp: new Date(),
-            },
-          ]);
-          return [];
-        });
+        currentPending = [];
       } else {
-        setPendingEvents((prev) => [...prev, event]);
+        currentPending.push(event);
       }
+    }
+
+    pendingRef.current = currentPending;
+    setPendingEvents(currentPending);
+
+    if (newMessages.length > 0) {
+      setMessages((prev) => [...prev, ...newMessages]);
     }
   }, [ws.events]);
 
@@ -306,6 +343,14 @@ export default function Home() {
               <span className={`w-1.5 h-1.5 rounded-full mr-1 ${ws.status === "connected" ? "bg-emerald-500" : "bg-muted-foreground"}`} />
               {ws.status}
             </Badge>
+            {ws.status === "connected" && (
+              <Badge variant="outline" className="text-[10px] border-purple-500/30 text-purple-600 dark:text-purple-400 gap-1">
+                <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 18v-5.25m0 0a6.01 6.01 0 001.5-.189m-1.5.189a6.01 6.01 0 01-1.5-.189m3.75 7.478a12.06 12.06 0 01-4.5 0m3.75 2.383a14.406 14.406 0 01-3 0M14.25 18v-.192c0-.983.658-1.823 1.508-2.316a7.5 7.5 0 10-7.517 0c.85.493 1.509 1.333 1.509 2.316V18" />
+                </svg>
+                Memory
+              </Badge>
+            )}
             {showChat && (
               <Button variant="ghost" size="sm" onClick={handleNewSession} className="text-xs h-7 px-2">
                 New
