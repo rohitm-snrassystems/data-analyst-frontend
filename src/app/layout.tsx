@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Data Analyst Agent",
+  title: "Copilot Beta",
   description: "AI-powered Excel & CSV analysis with real-time tool execution",
 };
 

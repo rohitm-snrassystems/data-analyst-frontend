@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://192.168.1.123:3000";
-const WS_URL = process.env.NEXT_PUBLIC_WS_URL || "ws://192.168.1.123:3000";
+const WS_URL = API_URL.replace(/^http/, "ws");
 
 function uid() {
   return Math.random().toString(36).slice(2) + Date.now().toString(36);
@@ -47,8 +47,8 @@ function ToolCallBubble({ event }: { event: WsEvent & { type: "tool_call" } }) {
           </svg>
         )}
         <Badge variant="outline" className={`text-[10px] px-1.5 font-mono ${isMemoryTool
-            ? "border-purple-500/30 text-purple-600 dark:text-purple-400"
-            : "border-amber-500/30 text-amber-600 dark:text-amber-400"
+          ? "border-purple-500/30 text-purple-600 dark:text-purple-400"
+          : "border-amber-500/30 text-amber-600 dark:text-amber-400"
           }`}>
           {event.tool === "save_memory" ? "💾 save_memory" : event.tool === "recall_memory" ? "🔍 recall_memory" : event.tool}
         </Badge>
@@ -110,10 +110,10 @@ function ToolResultBubble({ event }: { event: WsEvent & { type: "tool_result" } 
           </svg>
         )}
         <Badge variant="outline" className={`text-[10px] px-1.5 font-mono ${hasError
-            ? "border-destructive/30 text-destructive"
-            : isMemoryTool
-              ? "border-purple-500/30 text-purple-600 dark:text-purple-400"
-              : "border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
+          ? "border-destructive/30 text-destructive"
+          : isMemoryTool
+            ? "border-purple-500/30 text-purple-600 dark:text-purple-400"
+            : "border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
           }`}>
           {event.tool === "save_memory" ? "💾 saved" : event.tool === "recall_memory" ? "🔍 recalled" : `${event.tool} →`} {hasError ? "error" : isMemoryTool ? "" : "done"}
         </Badge>
@@ -322,7 +322,7 @@ export default function Home() {
               </svg>
             </div>
             <div>
-              <h1 className="text-sm font-semibold">Data Analyst Agent</h1>
+              <h1 className="text-sm font-semibold">Copilot Beta</h1>
               <p className="text-[11px] text-muted-foreground">AI-powered Excel & CSV analysis</p>
             </div>
           </div>
